@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <title>電磁パルス｜JSでゲーム作成入門 (超・初心者編)</title>
+  <meta name="description" content="プログラミング未経験者向けのJSゲーム作成入門。各レッスンで学んだ「部品」を組み合わせて、サイト内で8x8ブロック配置ゲームを完成させます。" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    /* 1. 配色定義 */
+    :root {
+      --bg: #0A0C10; --card: #12161E; --text: #F0F4F8; --muted: #98A6B9;
+      --accent: #4FC3F7; --accent-2: #7C4DFF; --ok: #00E676; --warn: #FFC400;
+      --danger: #FF5252; --border: #28303E; --code-bg: #050608;
+      --code-border: #2A313C; --link: #64B5F6; --shadow: 0 10px 30px rgba(0,0,0,0.35);
+      --radius: 14px; --radius-sm: 10px; --proceed-bg: #00BFA5;
+      --proceed-text: #0A0C10; --proceed-hover: #00E676;
+    }
+    html.light-mode {
+      --bg: #F8F9FA; --card: #FFFFFF; --text: #1C2128; --muted: #57606A;
+      --accent: #007BFF; --accent-2: #6A1B9A; --ok: #228B22; --warn: #FFA000;
+      --danger: #D32F2F; --border: #DDE1E6; --code-bg: #F1F3F5;
+      --code-border: #CED4DA; --link: #0056B3; --shadow: 0 8px 24px rgba(100,100,100,0.1);
+      --proceed-bg: #00897B; --proceed-text: #FFFFFF; --proceed-hover: #00BFA5;
+    }
+    * { box-sizing: border-box }
+    html, body { height: 100% }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: "Inter","Noto Sans JP",system-ui,sans-serif; line-height: 1.7;
+    }
+    
+    /* 2. ヘッダー・ナビ */
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: linear-gradient(180deg, rgba(var(--card), 0.95), rgba(var(--card), 0.85));
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .container { max-width: 880px; margin: 0 auto; padding: 16px }
+    .nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+    .brand-badge {
+      width: 32px; height: 32px; border-radius: 10px;
+      background: radial-gradient(120px 60px at 15% 10%, #4fc3f7 0%, #7c4dff 55%, #141820 100%);
+    }
+    .nav-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap }
+    .btn {
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      padding: 8px 10px; border-radius: 999px; font-weight: 600; font-size: 13px;
+      cursor: pointer; transition: all 0.12s ease;
+    }
+    .btn:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--card), var(--text) 5%); }
+    .btn-proceed {
+      background: var(--proceed-bg); color: var(--proceed-text);
+      border: 1px solid var(--proceed-bg); font-weight: 700;
+    }
+    .btn-proceed:hover { background: var(--proceed-hover); border-color: var(--proceed-hover); box-shadow: 0 4px 12px rgba(var(--proceed-bg), 0.3); }
+    
+    /* 3. 基本レイアウト */
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow);
+      padding: 20px; margin: 16px auto;
+    }
+    .card-title { font-size: 22px; font-weight: 700; margin-bottom: 12px }
+    .muted { color: var(--muted) }
+    .code { margin: 12px 0; background: var(--code-bg); border: 1px solid var(--code-border); border-radius: var(--radius-sm); overflow: auto }
+    pre { margin: 0 }
+    code {
+      display: block; padding: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Ubuntu Mono", "Roboto Mono", "Courier New", monospace;
+      font-size: 14px; color: color-mix(in srgb, var(--text), #fff 20%); white-space: pre;
+    }
+    .footer { color: var(--muted); font-size: 13px; padding: 24px 16px; border-top: 1px solid var(--border); text-align: center; }
+    ul { padding-left: 20px; } li { margin-bottom: 8px; }
+    .page { display: none }
+    .page.active { display: block }
+    .badge { font-size: 12px; color: var(--muted); border: 1px solid var(--border); padding: 2px 8px; border-radius: 999px }
+
+    /* 4. スライドショー */
+    .slideshow-container {
+      background: color-mix(in srgb, var(--bg), var(--card) 50%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      min-height: 300px; /* 高さを確保 */
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .slide { display: none; }
+    .slide.active { display: block; }
+    .slide h3 { margin-top: 0; color: var(--accent); }
+    .slide-nav {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border);
+    }
+    .slide-dots { display: flex; gap: 8px; }
+    .slide-dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      background: var(--border); cursor: pointer;
+    }
+    .slide-dot.active { background: var(--accent); }
+    
+    /* 5. クイズ */
+    .quiz {
+      margin-top: 16px; padding: 16px; border: 1px solid var(--border); 
+      border-radius: var(--radius-sm); 
+      background: var(--bg);
+    }
+    .quiz h4 { margin: 0 0 8px 0; font-size: 16px }
+    .quiz .result { 
+      margin-left: 10px; font-weight: 700; font-size: 15px;
+      padding: 4px 10px; border-radius: 6px;
+    }
+    .quiz .result.correct { color: var(--bg); background: var(--ok); }
+    .quiz .result.incorrect { color: var(--bg); background: var(--warn); }
+    .quiz .result.info { color: var(--text); background: var(--border); }
+    .options { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; margin-top: 12px; }
+    .option { 
+      padding: 10px; border: 1px solid var(--code-border); border-radius: 8px; 
+      cursor: pointer; background: var(--code-bg); text-align: center;
+    }
+    .option.selected { border-color: var(--accent); }
+    .quiz-controls { margin-top: 12px; }
+    .fill-input {
+      font-family: ui-monospace, monospace; background: var(--code-bg);
+      border: 1px solid var(--code-border); color: var(--text); padding: 8px 10px;
+      border-radius: 8px; font-size: 14px; margin: 0 4px; width: 120px;
+    }
+    
+    /* 6. 最終課題 (積み上げ式) */
+    #final-build-container {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 800px) {
+      #final-build-container { grid-template-columns: 1fr; }
+    }
+    .editor-wrapper {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--code-bg);
+    }
+    .editor-wrapper label {
+      font-size: 13px; font-weight: 600;
+      padding: 8px 12px;
+      display: block;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    .editor-wrapper label .status-dot {
+      display: inline-block; width: 10px; height: 10px;
+      border-radius: 50%; background: var(--danger);
+      margin-right: 8px;
+    }
+    .editor-wrapper.unlocked label { color: var(--accent); }
+    .editor-wrapper.unlocked .status-dot { background: var(--warn); }
+    .editor-wrapper.saved label { color: var(--ok); }
+    .editor-wrapper.saved .status-dot { background: var(--ok); }
+    .editor-wrapper textarea {
+      width: 100%; height: 100px; background: transparent; color: var(--text);
+      border: none; padding: 10px 12px; font-family: ui-monospace, monospace;
+      font-size: 13px; line-height: 1.6; resize: vertical;
+    }
+    .editor-wrapper textarea:disabled {
+      background: color-mix(in srgb, var(--code-bg), #000 30%);
+      color: var(--muted); cursor: not-allowed;
+    }
+    #game-controls { margin-top: 16px; display: flex; justify-content: space-between; align-items: center;}
+    #game-run-status { font-size: 14px; font-weight: 600; }
+    #game-run-status.success { color: var(--ok); }
+    #game-run-status.fail { color: var(--danger); }
+
+    /* 7. デモゲーム & 最終課題の共通スタイル */
+    .game-instance {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 16px;
+      border-radius: var(--radius);
+    }
+    @media (max-width: 800px) {
+      .game-instance { grid-template-columns: 1fr; }
+    }
+    
+    #demo-game-board-8x8,
+    #game-board-8x8 {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      width: 300px; height: 300px;
+      border: 2px solid var(--accent);
+      border-radius: var(--radius-sm);
+      background: var(--code-bg);
+      margin: 0 auto; /* スマホ表示で中央寄せ */
+    }
+    
+    .cell-8x8 {
+      border: 1px solid var(--border);
+      transition: background 0.1s;
+    }
+    .cell-8x8.filled { background: var(--accent-2); border: 1px solid var(--accent); }
+    .cell-8x8.preview { background: color-mix(in srgb, var(--accent), var(--code-bg) 50%); }
+    .cell-8x8.cleared { transform: scale(0); background: var(--ok); transition: all 0.3s ease-in; }
+    #game-info, #demo-game-info { margin-top: 10px; }
+    #game-status, #demo-game-status { font-weight: 700; font-size: 16px; min-height: 1.2em; }
+    #game-score, #demo-game-score { font-size: 14px; }
+    #next-blocks-container, #demo-next-blocks-container {
+      display: flex; gap: 10px; padding: 10px;
+      background: var(--code-bg); border: 1px solid var(--code-border);
+      border-radius: var(--radius); margin-top: 10px;
+    }
+    .next-block {
+      display: grid; grid-template-columns: repeat(4, 15px); grid-template-rows: repeat(4, 15px);
+      cursor: pointer; border: 2px solid transparent; border-radius: 8px; padding: 4px;
+    }
+    .next-block.selected { border-color: var(--accent); background: var(--border); }
+    .next-block.disabled { opacity: 0.4; cursor: not-allowed; }
+    .block-cell { width: 15px; height: 15px; }
+    .block-cell.filled { background: var(--accent-2); border: 1px solid var(--accent); border-radius: 2px; }
+
+  </style>
+</head>
+<body>
+  <header>
+    <nav class="nav container">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true"></div>
+        <div>
+          電磁パルス
+          <div class="muted" style="font-size:12px">JSゲーム作成 (超・初心者編)</div>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <button class="btn" id="toggleTheme">切替</button>
+        <button class="btn" data-link="home">ホーム</button>
+        <button class="btn" data-link="demo">完成デモ</button>
+        <button class="btn" data-link="l1">L1:基礎</button>
+        <button class="btn" data-link="l2">L2:部品1</button>
+        <button class="btn" data-link="l3">L3:部品2</button>
+        <button class="btn" data-link="l4">L4:部品3</button>
+        <button class="btn btn-proceed" data-link="final"><b>作業場</b></button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="page active" id="page-home">
+      <div class="card">
+        <h1 style="margin:0 0 8px">JSで8x8ブロックゲームを作ろう</h1>
+        <p class="muted">
+          プログラミングが初めてでも大丈夫。ゲームは「小さな部品」の集まりです。<br>
+          このレッスンでは、ゲームに必要な「部品」を、現実のモノに例えながら1つずつ学んでいきます。
+        </p>
+        <p>
+          まずは<b>「完成デモ」</b>で、私たちがこれから作るゲームで遊んでみてください。
+          その後、「L1:基礎」から学習をスタートしましょう。
+        </p>
+        <div class="pager">
+          <button class="btn" data-link="demo">完成デモで遊ぶ</button>
+          <button class="btn btn-proceed" data-link="l1">L1: 基礎からスタート</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="page-demo">
+      <div class="card">
+        <div class="card-title">完成版デモゲーム 🕹️</div>
+        <p class="muted">これが私たちのゴールです。下の3つのブロックから1つを選び、盤面に置いてみてください。行か列が揃うと消えます。置けなくなるとゲームオーバーです。</p>
+        
+        <div class="game-instance">
+          <div>
+            <div id="demo-game-board-8x8"></div> 
+          </div>
+          <div>
+            <div id="demo-game-info">
+              <div id="demo-game-status">ゲーム開始！</div>
+              <div id="demo-game-score">スコア: 0</div>
+            </div>
+            <div id="demo-next-blocks-container">
+              </div>
+            <button class="btn btn-proceed" id="demo-game-reset" style="margin-top: 10px;">リセット</button>
+          </div>
+        </div>
+        
+        <div class="pager">
+          <button class="btn" data-link="home">ホーム</button>
+          <button class="btn btn-proceed" data-link="l1">L1: 基礎からスタート</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="page-l1">
+      <div class="card-title">レッスン1｜ゲームの「基礎」を学ぶ</div>
+      
+      <div class="slideshow-container" data-slideshow-id="l1">
+        <div class="slide active">
+          <h3>1/5: 「変数」という名の箱 📦</h3>
+          <p>プログラミングの第一歩は**「変数」（へんすう）**です。</p>
+          <p>これは、<b>データ（数値や文字）を1つだけ入れておくための「箱」</b>だと思ってください。
+          ゲームの「スコア」を覚えておくために、<code>score</code> という名前の箱に <code>0</code> を入れます。</p>
+          <div class="code"><pre><code>// const は「箱」を作るときの合言葉
+// score という名前の「箱」に 0 を入れる
+const score = 0;</code></pre></div>
+        </div>
+        
+        <div class="slide">
+          <h3>2/5: 「配列」という名の棚 📑</h3>
+          <p>「箱」にはデータが1つしか入りません。
+          <b>データを順番に並べて入れておける「棚」</b>が**「配列」（はいれつ）**です。<code>[ ]</code> で作ります。</p>
+          <p>棚に入れたモノには、左から <code>0</code>番, <code>1</code>番, <code>2</code>番... と自動で番号が振られます。</p>
+          <div class="code"><pre><code>// "りんご", "みかん", "ぶどう" を入れた「棚」
+const fruits = ["りんご", "みかん", "ぶどう"];
+
+// 棚から「1番目」のモノを取り出す (0から数える！)
+// -> "みかん" が取り出される
+const secondFruit = fruits[1];</code></pre></div>
+        </div>
+
+        <div class="slide">
+          <h3>3/5: 「2D配列」という名のExcelシート 📊</h3>
+          <p>ゲームの盤面は「行」と「列」が必要です。
+          そこで、<b>「棚」の中に「棚」を入れます。</b>これが**「2D配列」**（Excelシートと同じ）です。</p>
+          <p><code>board[行][列]</code> のように、行番号と列番号を指定して、1つのマスにアクセスします。</p>
+          <div class="code"><pre><code>// 3行3列の「シート」
+const board = [
+  ["A", "B", "C"],  // 0行目
+  ["D", "E", "F"],  // 1行目
+  ["G", "H", "I"]   // 2行目
+];
+
+// 「1行目」の「2列目」にアクセス (0から数える！)
+// -> "F" が取り出される
+const cell_F = board[1][2];</code></pre></div>
+        </div>
+        
+        <div class="slide">
+          <h3>4/5: 「関数」という名のレシピ 🧑‍🍳</h3>
+          <p>
+            **「関数」（かんすう）**は、<b>一連の処理に「名前」をつける</b>機能です。
+            まるで「カレーの作り方」という**「レシピ」**を作るようなものです。
+          </p>
+          <p>一度「レシピ」（関数）を作っておけば、<b>後でその「名前」を呼ぶだけで、いつでもその処理を実行できます。</b></p>
+          <div class="code"><pre><code>// "greet" という名前の「レシピ」を定義する
+function greet() {
+  console.log("こんにちは！");
+}
+
+// --- レシピを使う ---
+greet(); // "こんにちは！" と表示される</code></pre></div>
+        </div>
+
+        <div class="slide">
+          <h3>5/5: L1 クイズ</h3>
+          <div class="quiz" data-quiz-type="fill" data-answer="mySheet[2][1]">
+            <h4>Q1. 穴埋めクイズ</h4>
+            <p><code>const mySheet = [["A", "B"], ["C", "D"], ["E", "F"]];</code> という「シート」から、<code>"F"</code> を取り出すコードは？</p>
+            <div>
+              <input class="fill-input" placeholder="mySheet[?][?]" style="width: 140px;">
+            </div>
+            <div class="quiz-controls">
+              <button class="btn btn-proceed quiz-check">答え合わせ</button>
+              <span class="result"></span>
+            </div>
+          </div>
+          <div class="quiz" data-quiz-type="tf" data-answer="true">
+            <h4>Q2. 正誤判定クイズ</h4>
+            <p><code>function</code> は、処理のまとまりに「名前」をつけて、後で何度も呼び出せるようにする「レシピ」のような機能だ。</p>
+            <div class="options">
+              <div class="option" data-value="true">正しい</div>
+              <div class="option" data-value="false">間違い</div>
+            </div>
+            <div class="quiz-controls">
+              <button class="btn btn-proceed quiz-check">答え合わせ</button>
+              <span class="result"></span>
+            </div>
+          </div>
+        </div>
+        
+        <div class="slide-nav">
+          <div class="slide-dots"></div>
+          <div class="slide-nav-buttons" style="display: flex; gap: 8px;">
+            <button class="btn slide-prev">前へ</button>
+            <button class="btn btn-proceed slide-next">次へ</button>
+          </div>
+        </div>
+      </div>
+      
+      <div class="pager">
+        <button class="btn" data-link="home">ホーム</button>
+        <button class="btn btn-proceed" data-link="l2">次へ: L2 部品1</button>
+      </div>
+    </section>
+
+    <section class="page" id="page-l2">
+      <div class="card-title">レッスン2｜部品1「盤面(シート)を作る」</div>
+      
+      <div class="slideshow-container" data-slideshow-id="l2">
+        <div class="slide active">
+          <h3>1/4: L2の目的</h3>
+          <p>おめでとうございます！いよいよゲームの「部品」を作ります。</p>
+          <p>L1で学んだ「関数(レシピ)」と「2D配列(シート)」を組み合わせて、<b>「8x8の空のExcelシート（盤面）を作る」というレシピ</b>を完成させます。</p>
+          <p>この部品の名前は <code>createBoard</code> とします。</p>
+        </div>
+        
+        <div class="slide">
+          <h3>2/4: 新知識「for」 (繰り返し) 🔁</h3>
+          <p>8行も同じコードを書くのは大変です。そこで**「繰り返し」（ループ）**を使います。</p>
+          <p><b>`for` (フォー)</b> は、「この処理を〇回繰り返して」と命令できます。
+          <code>let r = 0; r < 8; r++</code> は、<b>「<code>r</code> というカウンターを0からスタートし、8になるまで1ずつ増やしながら繰り返す」</b>という呪文だと思ってください。</p>
+          <div class="code"><pre><code>// r が 0, 1, 2, 3, 4, 5, 6, 7 の間、繰り返す (計8回)
+for (let r = 0; r < 8; r++) {
+  console.log(r + "行目");
+}</code></pre></div>
+        </div>
+        
+        <div class="slide">
+          <h3>3/4: 「部品1」のコード</h3>
+          <p>これが <code>createBoard</code> レシピの完成形です。
+          <b>「8回繰り返し」</b>て、<b>「空の行」</b>(<code>Array(8).fill(0)</code>) を <b>「棚(<code>board</code>)」</b> に追加(<code>push</code>)しています。</p>
+          <div class="code"><pre><code class="language-javascript">// 「盤面を作る」という名前のレシピ
+function createBoard() {
+  const board = []; // まずは空の棚
+  
+  // 8回繰り返す (0〜7行目)
+  for (let r = 0; r < 8; r++) {
+    // [0,0,0,0,0,0,0,0] という「行」を作る
+    const row = Array(8).fill(0); 
+    // 棚に「行」を追加 (push)
+    board.push(row);
+  }
+  
+  // 完成した「シート」を返す
+  return board;
+}</code></pre></div>
+        </div>
+
+        <div class="slide">
+          <h3>4/4: あなたの出番です！</h3>
+          <p><b>おめでとうございます！ 1つ目の部品が完成しました。</b></p>
+          <p>
+            今すぐあなたの<b>「作業場」</b>（最終課題ページ）に行って、この <code>createBoard</code> のコードを書き写し、<b>「進捗をセーブ」</b>ボタンを押してください。
+          </p>
+          <p>
+            「作業場」には、この部品を書くための専用のテキストボックスが用意されています。
+          </p>
+          <div style="text-align: center; margin-top: 20px;">
+            <button class="btn btn-proceed" data-link="final" data-unlock="l2">作業場に行って、部品1を書き込む</button>
+          </div>
+        </div>
+        
+        <div class="slide-nav">
+          <div class="slide-dots"></div>
+          <div class="slide-nav-buttons" style="display: flex; gap: 8px;">
+            <button class="btn slide-prev">前へ</button>
+            <button class="btn btn-proceed slide-next">次へ</button>
+          </div>
+        </div>
+      </div>
+      
+      <div class="pager">
+        <button class="btn" data-link="l1">戻る: L1 基礎</button>
+        <button class="btn btn-proceed" data-link="l3">次へ: L3 部品2</button>
+      </div>
+    </section>
+
+    <section class="page" id="page-l3">
+      <div class="card-title">レッスン3｜部品2「データを"見た目"にする」</div>
+      
+      <div class="slideshow-container" data-slideshow-id="l3">
+        <div class="slide active">
+          <h3>1/4: L3の目的</h3>
+          <p>L2で作った <code>board</code> は、まだ「データ」にすぎません。人間には見えません。</p>
+          <p>このステップでは、<b>「データ（Excelシート）」を読み取って、「HTML（本物のマス目）」に色を塗る</b>
+          という「レシピ（関数）」を作ります。
+          </p>
+          <p>この部品の名前は <code>renderBoard</code> (盤面を描画する) とします。</p>
+        </div>
+        
+        <div class="slide">
+          <h3>2/4: 新知識「if」 (もし～なら) 🚦</h3>
+          <p>色を塗るには「もし、そのマスが <code>1</code> (ブロックあり) なら」という<b>「条件」</b>が必要です。
+          これには <b>`if` (イフ)</b> を使います。</p>
+          <p><code>( )</code> の中の「条件」が正しければ、<code>{ }</code> の中の処理が実行されます。</p>
+          <div class="code"><pre><code>const cell = 1; // このマスにブロックがある
+
+// === は「ピッタリ同じ」か調べる記号
+// もし cell が 1 とピッタリ同じ「なら」
+if (cell === 1) {
+  // 実行される
+  console.log("色を塗る処理");
+} else {
+  // (もし違ったら、こっちが実行される)
+  console.log("色を消す処理");
+}</code></pre></div>
+        </div>
+        
+        <div class="slide">
+          <h3>3/4: 「部品2」のコード</h3>
+          <p><b>「二重の <code>for</code>」</b> (L2) で全マスを繰り返し、<b>「<code>if</code>」</b> (L3) で <code>1</code> かどうかを調べ、色（<code>.filled</code> クラス）を塗ったり消したりします。</p>
+          <div class="code"><pre><code class="language-javascript">// 「盤面を描画する」レシピ
+// (boardEl は HTMLの <div id="game-board-8x8"> のこと)
+function renderBoard(board) {
+  
+  // 0〜7行目を繰り返し
+  for (let r = 0; r < 8; r++) {
+    // 0〜7列目を繰り返し
+    for (let c = 0; c < 8; c++) {
+      
+      // (r, c) に対応するHTMLのマス目部品
+      const cellEl = boardEl.children[r * 8 + c];
+      
+      // もし (r,c) が 1 (ブロックあり) なら
+      if (board[r][c] === 1) {
+        cellEl.classList.add('filled'); // 色を塗る
+      } else {
+        cellEl.classList.remove('filled'); // 色を消す
+      }
+    }
+  }
+}</code></pre></div>
+        </div>
+
+        <div class="slide">
+          <h3>4/4: あなたの出番です！</h3>
+          <p><b>2つ目の部品が完成しました！</b></p>
+          <p>
+            「作業場」に行き、この <code>renderBoard</code> のコードを「部品2」のボックスに書き写し、<b>「進捗をセーブ」</b>してください。
+          </p>
+          <p>
+            （まだ「実行」ボタンは押さないでください。部品が足りないのでエラーになります）
+          </p>
+          <div style="text-align: center; margin-top: 20px;">
+            <button class="btn btn-proceed" data-link="final" data-unlock="l3">作業場に行って、部品2を書き込む</button>
+          </div>
+        </div>
+        
+        <div class="slide-nav">
+          <div class="slide-dots"></div>
+          <div class="slide-nav-buttons" style="display: flex; gap: 8px;">
+            <button class="btn slide-prev">前へ</button>
+            <button class="btn btn-proceed slide-next">次へ</button>
+          </div>
+        </div>
+      </div>
+      
+      <div class="pager">
+        <button class="btn" data-link="l2">戻る: L2 部品1</button>
+        <button class="btn btn-proceed" data-link="l4">次へ: L4 部品3</button>
+      </div>
+    </section>
+    
+    <section class="page" id="page-l4">
+      <div class="card-title">レッスン4｜部品3「"置けるか？"を判定」</div>
+      
+      <div class="slideshow-container" data-slideshow-id="l4">
+        <div class="slide active">
+          <h3>1/4: L4の目的</h3>
+          <p>ゲームで一番大事なロジックです。</p>
+          <p><b>「そのブロック」を「その場所」に置けるか、Yes/Noで答える「レシピ（関数）」</b>を作ります。</p>
+          <p>「置けない」のは、<b>(1) 盤面の外にはみ出る</b> か、<b>(2) 既にブロックが置かれている</b> の2パターンです。
+          この部品名は <code>canPlace</code> (置けるか？) とします。
+          </p>
+        </div>
+        
+        <div class="slide">
+          <h3>2/4: 知識「ブロックの形」 🟦</h3>
+          <p>ブロックの形は「名札付きの棚」 (<code>{ }</code>) で管理します。
+          「L字」という名札に、「L字の形データ」を入れます。</p>
+          <p>形データは「基準 <code>[0, 0]</code> から見て、どこにマスがあるか」で表します。</p>
+          <div class="code"><pre><code>// "L_small" (小さなL字) の形
+// 基準 [0,0] と、
+// [1,0] (1行下, 0列右) と、
+// [1,1] (1行下, 1列右) にマスがある
+const L_small_coords = [[0, 0], [1, 0], [1, 1]];
+</code></pre></div>
+        </div>
+        
+        <div class="slide">
+          <h3>3/4: 「部品3」のコード</h3>
+          <p>ブロックの形(<code>shapeCoords</code>)のマスを1つずつ <code>for</code> で調べ、
+          <code>if</code> で「(1)はみ出てる？」または「(2)埋まってる？」をチェックします。
+          </p>
+          <div class="code"><pre><code class="language-javascript">// 「置けるかチェック」のレシピ
+function canPlace(board, shapeCoords, r, c) {
+  
+  // ブロックの「形」を1マスずつ繰り返し
+  for (const [dr, dc] of shapeCoords) {
+    const nr = r + dr; // 実際の行
+    const nc = c + dc; // 実際の列
+
+    // (1) 盤面の外か？ (|| は「または」)
+    if (nr < 0 || nr >= 8 || nc < 0 || nc >= 8) {
+      return false; // 置けない
+    }
+    // (2) 既に埋まっているか？
+    if (board[nr][nc] === 1) {
+      return false; // 置けない
+    }
+  }
+  
+  // 一度も false にならなかった
+  return true; // 置ける！
+}</code></pre></div>
+        </div>
+
+        <div class="slide">
+          <h3>4/4: あなたの出番です！</h3>
+          <p><b>ゲームの心臓部が完成しました！</b></p>
+          <p>
+            「作業場」に行き、この <code>canPlace</code> のコードを「部品3」のボックスに書き写し、<b>「進捗をセーブ」</b>してください。
+          </p>
+          <p>
+            （まだ「実行」ボタンは押さないでください。まだゲームの「進行役」がいません）
+          </p>
+          <div style="text-align: center; margin-top: 20px;">
+            <button class="btn btn-proceed" data-link="final" data-unlock="l4">作業場に行って、部品3を書き込む</button>
+          </div>
+        </div>
+        
+        <div class="slide-nav">
+          <div class="slide-dots"></div>
+          <div class="slide-nav-buttons" style="display: flex; gap: 8px;">
+            <button class="btn slide-prev">前へ</button>
+            <button class="btn btn-proceed slide-next">次へ</button>
+          </div>
+        </div>
+      </div>
+      
+      <div class="pager">
+        <button class="btn" data-link="l3">戻る: L3 部品2</button>
+        <button class="btn btn-proceed" data-link="final">次へ: 作業場へ</button>
+      </div>
+    </section>
+
+    <section class="page" id="page-final">
+      <div class="card">
+        <div class="card-title">最終課題｜あなたの作業場 🔧</div>
+        <p class="muted">
+          ここがあなたの「作業場」です。左が「ゲーム画面」、右が「あなたのコード」です。<br>
+          レッスンで学んだ「部品（関数）」を、下の対応するボックスに書き写してください。
+          進捗は<b>「進捗をセーブ」</b>ボタンで保存できます。
+        </p>
+        <p>
+          <b>すべての部品を書き写したら、最後に「ゲームの進行役」のコードを貼り付け、「ゲーム実行」を押してください！</b>
+        </p>
+
+        <div id="final-build-container">
+          <div id="game-output">
+            <div id="game-board-8x8"></div>
+            <div id="game-info">
+              <div id="game-status">コードを実行してください</div>
+              <div id="game-score">スコア: 0</div>
+            </div>
+            <div id="next-blocks-container">
+              </div>
+          </div>
+
+          <div id="game-logic-editors">
+            <div class="editor-wrapper" id="wrapper-l2">
+              <label for="editor-createBoard"><span class="status-dot"></span>部品1 (L2): 盤面(シート)を作る</label>
+              <textarea id="editor-createBoard" spellcheck="false" placeholder="L2で学んだ function createBoard() { ... } のコードをここに書く" disabled></textarea>
+            </div>
+            
+            <div class="editor-wrapper" id="wrapper-l3">
+              <label for="editor-renderBoard"><span class="status-dot"></span>部品2 (L3): データを"見た目"にする</label>
+              <textarea id="editor-renderBoard" spellcheck="false" placeholder="L3で学んだ function renderBoard(board) { ... } のコードをここに書く" disabled></textarea>
+            </div>
+            
+            <div class="editor-wrapper" id="wrapper-l4">
+              <label for="editor-canPlace"><span class="status-dot"></span>部品3 (L4): "置けるか？"を判定</label>
+              <textarea id="editor-canPlace" spellcheck="false" placeholder="L4で学んだ function canPlace(board, ...) { ... } のコードをここに書く" disabled></textarea>
+            </div>
+            
+            <div class="editor-wrapper unlocked" id="wrapper-final">
+              <label for="editor-main"><span class="status-dot"></span>最後の部品: ゲームの「進行役」</label>
+              <textarea id="editor-main" spellcheck="false" style="height: 200px;" placeholder="すべての部品を書き終えたら、下の「お手本」のコードをここに貼り付けてください。"></textarea>
+            </div>
+
+            <div id="game-controls">
+              <div>
+                <button class="btn" id="save-progress">進捗をセーブ</button>
+                <button class="btn btn-proceed" id="run-user-game">ゲーム実行</button>
+              </div>
+              <span id="game-run-status"></span>
+            </div>
+            
+            <details>
+              <summary class="muted" style="cursor:pointer; font-size: 14px;">「進行役」のお手本コード (コピペ用)</summary>
+              <div class="code">
+                <pre><code style="font-size: 11px;">// --- 0. 基本設定 ---
+const BOARD_SIZE = 8;
+const EMPTY = 0;
+const FILLED = 1;
+// IDは最終課題用
+const boardEl = document.getElementById('game-board-8x8');
+const nextBlocksEl = document.getElementById('next-blocks-container');
+const statusEl = document.getElementById('game-status');
+const scoreEl = document.getElementById('game-score');
+
+const SHAPES = {
+  "dot": { coords: [[0,0]], color: '#7C4DFF' },
+  "square": { coords: [[0,0], [0,1], [1,0], [1,1]], color: '#FF8F00' },
+  "bar_h_2": { coords: [[0,0], [0,1]], color: '#4FC3F7' },
+  "bar_v_2": { coords: [[0,0], [1,0]], color: '#4FC3F7' },
+  "bar_h_3": { coords: [[0,0], [0,1], [0,2]], color: '#64B5F6' },
+  "bar_v_3": { coords: [[0,0], [1,0], [2,0]], color: '#64B5F6' },
+  "L_small": { coords: [[0,0], [1,0], [1,1]], color: '#FF5252' }
+};
+const SHAPE_NAMES = Object.keys(SHAPES);
+let board, currentBlocks = [], selectedBlock = null, score = 0, isGameOver = false;
+
+// --- 4. 進行に必要な残りの部品 (コピペOK) ---
+// (※この部分は、L2-L4で作成する関数に依存します)
+function placeBlock(board, shapeCoords, r, c) {
+  for (const [dr, dc] of shapeCoords) { board[r + dr][c + dc] = FILLED; }
+}
+function clearLines(board) {
+  let cleared = 0;
+  for (let r = 0; r < 8; r++) {
+    if (board[r].every(c => c === FILLED)) { cleared++; board[r].fill(EMPTY); }
+  }
+  for (let c = 0; c < 8; c++) {
+    if (board.every(row => row[c] === FILLED)) {
+      cleared++;
+      for (let r = 0; r < 8; r++) { board[r][c] = EMPTY; }
+    }
+  }
+  return cleared;
+}
+function checkGameOver(board, currentBlocks) {
+  for (const blockName of currentBlocks) {
+    if (blockName === null) continue;
+    const shapeCoords = SHAPES[blockName].coords;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        // L4で作成したcanPlace関数を呼び出す
+        if (typeof canPlace !== 'undefined' && canPlace(board, shapeCoords, r, c)) return false;
+      }
+    }
+  }
+  return true;
+}
+
+function generateNextBlocks() {
+  currentBlocks = Array(3).fill(null).map(() => SHAPE_NAMES[Math.floor(Math.random() * SHAPE_NAMES.length)]);
+}
+function renderNextBlocks() {
+  nextBlocksEl.innerHTML = '';
+  currentBlocks.forEach((blockName, idx) => {
+    const el = document.createElement('div'); el.className = 'next-block'; el.dataset.idx = idx;
+    if (blockName === null) { el.classList.add('disabled'); }
+    else {
+      const s = SHAPES[blockName];
+      for (let r = 0; r < 4; r++) { for (let c = 0; c < 4; c++) {
+        const cell = document.createElement('div'); cell.className = 'block-cell';
+        if (s.coords.some(p => p[0] === r && p[1] === c)) {
+          cell.classList.add('filled'); cell.style.background = s.color;
+        }
+        el.appendChild(cell);
+      }}
+      el.addEventListener('click', () => {
+        if (isGameOver || blockName === null) return;
+        document.querySelectorAll('#next-blocks-container .next-block').forEach(e => e.classList.remove('selected'));
+        el.classList.add('selected');
+        selectedBlock = { idx, name: blockName, data: s };
+        statusEl.textContent = '[' + blockName + '] を配置';
+      });
+    }
+    nextBlocksEl.appendChild(el);
+  });
+}
+function handleGridHover(e) {
+  if (!selectedBlock || isGameOver) return;
+  const cell = e.target.closest('.cell-8x8');
+  document.querySelectorAll('#game-board-8x8 .preview').forEach(el => el.classList.remove('preview'));
+  if (!cell) return;
+  const r = parseInt(cell.dataset.r), c = parseInt(cell.dataset.c), coords = selectedBlock.data.coords;
+  // L4で作成したcanPlace関数を呼び出す
+  if (typeof canPlace !== 'undefined' && canPlace(board, coords, r, c)) {
+    coords.forEach(([dr, dc]) => {
+      const nr = r + dr, nc = c + dc;
+      if (nr < 8 && nc < 8) { boardEl.children[nr * 8 + nc].classList.add('preview'); }
+    });
+  }
+}
+function handleGridClick(e) {
+  if (!selectedBlock || isGameOver) return;
+  const cell = e.target.closest('.cell-8x8'); if (!cell) return;
+  const r = parseInt(cell.dataset.r), c = parseInt(cell.dataset.c), coords = selectedBlock.data.coords;
+  // L4で作成したcanPlace関数を呼び出す
+  if (typeof canPlace !== 'undefined' && canPlace(board, coords, r, c)) {
+    placeBlock(board, coords, r, c); score += coords.length;
+    const cleared = clearLines(board); score += cleared * 10;
+    // L3で作成したrenderBoard関数を呼び出す
+    if (typeof renderBoard !== 'undefined') renderBoard(board);
+    currentBlocks[selectedBlock.idx] = null; selectedBlock = null;
+    renderNextBlocks();
+    scoreEl.textContent = 'スコア: ' + score;
+    statusEl.textContent = 'ブロックを選択';
+    if (currentBlocks.every(b => b === null)) {
+      generateNextBlocks(); renderNextBlocks();
+    }
+    if (checkGameOver(board, currentBlocks)) {
+      isGameOver = true; statusEl.textContent = 'ゲームオーバー！';
+    }
+  }
+}
+
+// ゲームの初期化・実行関数 (L2/L3で作成した関数に依存)
+function initGame() {
+  // L2で作成したcreateBoard関数が存在するかチェック
+  if (typeof createBoard !== 'function') {
+    statusEl.textContent = 'エラー: createBoard関数が見つかりません (L2)';
+    statusEl.className = 'fail';
+    return;
+  }
+  
+  score = 0; isGameOver = false; selectedBlock = null;
+  scoreEl.textContent = 'スコア: 0'; statusEl.textContent = 'ゲーム開始！';
+  board = createBoard();
+  
+  // 盤面HTMLの初期化 (セル生成)
+  boardEl.innerHTML = '';
+  for (let i = 0; i < 64; i++) {
+    const cellEl = document.createElement('div');
+    cellEl.className = 'cell-8x8'; cellEl.dataset.r = Math.floor(i / 8); cellEl.dataset.c = i % 8;
+    boardEl.appendChild(cellEl);
+  }
+
+  // L3で作成したrenderBoard関数を呼び出す
+  if (typeof renderBoard === 'function') {
+    renderBoard(board);
+  }
+  
+  generateNextBlocks(); renderNextBlocks();
+  
+  // イベントリスナーの登録
+  boardEl.addEventListener('mouseover', handleGridHover);
+  boardEl.addEventListener('click', handleGridClick);
+
+  if (checkGameOver(board, currentBlocks)) {
+    isGameOver = true; statusEl.textContent = 'ゲームオーバー！';
+  }
+}
+// --- 5. ゲーム実行！ ---
+initGame();</code></pre>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <div class="pager">
+          <button class="btn" data-link="l4">戻る：L4</button>
+          <button class="btn btn-proceed" data-link="home">ホームへ</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer container">
+    <div>© 電磁パルス — JSゲーム作成 (超・初心者編)</div>
+  </footer>
+
+  <script>
+  document.addEventListener('DOMContentLoaded', () => {
+    
+    // --- 1. Theme Toggle ---
+    const toggleTheme = document.getElementById('toggleTheme');
+    let light = localStorage.getItem('theme') === 'light';
+    function applyTheme(light) {
+      document.documentElement.classList.toggle('light-mode', light);
+      toggleTheme.textContent = light ? 'ダーク' : 'ライト';
+    }
+    applyTheme(light);
+    toggleTheme.addEventListener('click', () => {
+      light = !light;
+      applyTheme(light);
+      localStorage.setItem('theme', light ? 'light' : 'dark');
+    });
+
+    // --- 2. Simple Router ---
+    const pages = Array.from(document.querySelectorAll('.page'));
+    const showPage = (name, unlock) => {
+      const id = 'page-' + name;
+      pages.forEach(p => p.classList.toggle('active', p.id === id));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      
+      if (unlock) {
+        localStorage.setItem('unlock_' + unlock, 'true');
+      }
+      if (name === 'final') {
+        loadFinalProjectState();
+      }
+      if (name === 'demo') {
+        initDemoGame(); // デモページに遷移したら必ず初期化を実行
+      }
+    };
+    document.querySelectorAll('[data-link]').forEach(el => {
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        const link = el.getAttribute('data-link');
+        const unlock = el.getAttribute('data-unlock');
+        showPage(link, unlock);
+      });
+    });
+
+    // --- 3. スライドショー ---
+    function initSlideshow(container) {
+      const slides = Array.from(container.querySelectorAll('.slide'));
+      const dotsContainer = container.querySelector('.slide-dots');
+      const prevBtn = container.querySelector('.slide-prev');
+      const nextBtn = container.querySelector('.slide-next');
+      let currentIndex = 0;
+      
+      if (slides.length === 0) return;
+
+      slides.forEach((_, i) => {
+        const dot = document.createElement('button');
+        dot.className = 'slide-dot';
+        dot.setAttribute('aria-label', 'Slide ' + (i + 1));
+        dot.addEventListener('click', () => updateSlide(i));
+        dotsContainer.appendChild(dot);
+      });
+      const dots = Array.from(dotsContainer.querySelectorAll('.slide-dot'));
+
+      function updateSlide(index) {
+        currentIndex = Math.max(0, Math.min(index, slides.length - 1));
+        
+        slides.forEach((slide, i) => slide.classList.toggle('active', i === currentIndex));
+        dots.forEach((dot, i) => dot.classList.toggle('active', i === currentIndex));
+        
+        prevBtn.disabled = currentIndex === 0;
+        nextBtn.disabled = currentIndex === slides.length - 1;
+        
+        const slideshowId = container.dataset.slideshowId;
+        if (currentIndex === slides.length - 1) {
+          if (slideshowId === 'l2' || slideshowId === 'l3' || slideshowId === 'l4') {
+             nextBtn.textContent = '作業場へGO!';
+             nextBtn.setAttribute('data-link', 'final');
+             nextBtn.setAttribute('data-unlock', slideshowId);
+          }
+        } else {
+          nextBtn.textContent = '次へ';
+          nextBtn.removeAttribute('data-link');
+          nextBtn.removeAttribute('data-unlock');
+        }
+      }
+      
+      prevBtn.addEventListener('click', () => updateSlide(currentIndex - 1));
+      nextBtn.addEventListener('click', (e) => {
+        if (!e.target.hasAttribute('data-link')) {
+          updateSlide(currentIndex + 1);
+        }
+      });
+      
+      updateSlide(0); // 初期表示
+    }
+    document.querySelectorAll('.slideshow-container').forEach(initSlideshow);
+
+
+    // --- 4. Quiz Engine ---
+    function initTFQuiz(root) {
+        const options = root.querySelectorAll('.option');
+        let selected = null;
+        options.forEach(opt => {
+          opt.addEventListener('click', () => {
+            options.forEach(o => o.classList.remove('selected'));
+            opt.classList.add('selected');
+            selected = opt.dataset.value;
+          });
+        });
+        root.querySelector('.quiz-check').addEventListener('click', () => {
+          const result = root.querySelector('.result');
+          const answer = root.dataset.answer;
+          if (!selected) {
+            result.textContent = '選択してください';
+            result.className = 'result incorrect'; return;
+          }
+          const correct = selected === answer;
+          result.textContent = correct ? '正解！' : 'もう一度トライ';
+          result.className = correct ? 'result correct' : 'result incorrect';
+        });
+    }
+    function initFillQuiz(root) {
+        const input = root.querySelector('.fill-input');
+        const answer = root.dataset.answer;
+        root.querySelector('.quiz-check').addEventListener('click', () => {
+          const result = root.querySelector('.result');
+          const current = input.value.trim().replace(/\s+/g, ' ');
+          if (!current) {
+            result.textContent = '入力してください';
+            result.className = 'result incorrect'; return;
+          }
+          const correct = current.toLowerCase() === answer.toLowerCase();
+          result.textContent = correct ? '正解！' : '正解は: ' + answer;
+          result.className = correct ? 'result correct' : 'result info';
+        });
+    }
+    document.querySelectorAll('.quiz').forEach(q => {
+      const type = q.dataset.quizType;
+      if (type === 'tf') initTFQuiz(q);
+      if (type === 'fill') initFillQuiz(q);
+    });
+    
+    // --- 5. 最終課題 (積み上げ式) ---
+    // 変数名がデモと重複しないよう配慮
+    const editorRefs = {
+      l2: document.getElementById('editor-createBoard'),
+      l3: document.getElementById('editor-renderBoard'),
+      l4: document.getElementById('editor-canPlace'),
+      final: document.getElementById('editor-main')
+    };
+    const wrapperRefs = {
+      l2: document.getElementById('wrapper-l2'),
+      l3: document.getElementById('wrapper-l3'),
+      l4: document.getElementById('wrapper-l4'),
+      final: document.getElementById('wrapper-final')
+    };
+    const saveBtn = document.getElementById('save-progress');
+    const runBtn = document.getElementById('run-user-game');
+    const runStatus = document.getElementById('game-run-status');
+
+    function loadFinalProjectState() {
+      ['l2', 'l3', 'l4', 'final'].forEach(key => {
+        if (!editorRefs[key] || !wrapperRefs[key]) return;
+        
+        if (localStorage.getItem('unlock_' + key) === 'true' || key === 'final') {
+          editorRefs[key].disabled = false;
+          wrapperRefs[key].classList.add('unlocked');
+        } else {
+          editorRefs[key].disabled = true;
+          wrapperRefs[key].classList.remove('unlocked');
+        }
+        
+        const savedCode = localStorage.getItem('saved_code_' + key);
+        if (savedCode) {
+          editorRefs[key].value = savedCode;
+          wrapperRefs[key].classList.add('saved');
+        } else {
+          wrapperRefs[key].classList.remove('saved');
+        }
+      });
+    }
+
+    if (saveBtn) {
+      saveBtn.addEventListener('click', () => {
+        ['l2', 'l3', 'l4', 'final'].forEach(key => {
+          if (editorRefs[key] && !editorRefs[key].disabled) {
+            localStorage.setItem('saved_code_' + key, editorRefs[key].value);
+            if (editorRefs[key].value.trim().length > 5) {
+              wrapperRefs[key].classList.add('saved');
+            } else {
+              wrapperRefs[key].classList.remove('saved');
+            }
+          }
+        });
+        runStatus.textContent = '進捗を保存しました！';
+        runStatus.className = 'success';
+      });
+    }
+
+    if (runBtn) {
+      runBtn.addEventListener('click', () => {
+        // 既存のユーザーゲームを停止するために削除
+        document.getElementById('user-game-script')?.remove();
+        
+        const code_l2 = editorRefs.l2.value;
+        const code_l3 = editorRefs.l3.value;
+        const code_l4 = editorRefs.l4.value;
+        const code_main = editorRefs.final.value;
+        
+        if (!code_l2 || !code_l3 || !code_l4 || !code_main) {
+           runStatus.textContent = 'エラー: 足りない部品があります';
+           runStatus.className = 'fail';
+           return;
+        }
+        
+        // ユーザーが書いたコードを連結して実行
+        const fullCode = code_l2 + "\n" + code_l3 + "\n" + code_l4 + "\n" + code_main;
+
+        try {
+          // 既存のイベントリスナーを削除する（重要）
+          const boardEl = document.getElementById('game-board-8x8');
+          if (boardEl) {
+             boardEl.removeEventListener('mouseover', handleGridHover); // handleGridHoverはmainコード内
+             boardEl.removeEventListener('click', handleGridClick);    // handleGridClickはmainコード内
+             // initGameが実行されると、再度リスナーが登録される
+          }
+
+          const script = document.createElement('script');
+          script.id = 'user-game-script';
+          script.textContent = fullCode; 
+          document.body.appendChild(script);
+          
+          runStatus.textContent = 'ゲーム実行中！';
+          runStatus.className = 'success';
+          
+        } catch (e) {
+          runStatus.textContent = 'エラー: ' + e.message;
+          runStatus.className = 'fail';
+          console.error("User script error:", e);
+        }
+      });
+    }
+    
+    // テキストエリアへの初期値設定（コピペ用コード）
+    const editorMain = document.getElementById('editor-main');
+    if (editorMain) {
+        editorMain.value = `// --- 0. 基本設定 ---
+const BOARD_SIZE = 8;
+const EMPTY = 0;
+const FILLED = 1;
+// IDは最終課題用
+const boardEl = document.getElementById('game-board-8x8');
+const nextBlocksEl = document.getElementById('next-blocks-container');
+const statusEl = document.getElementById('game-status');
+const scoreEl = document.getElementById('game-score');
+
+const SHAPES = {
+  "dot": { coords: [[0,0]], color: '#7C4DFF' },
+  "square": { coords: [[0,0], [0,1], [1,0], [1,1]], color: '#FF8F00' },
+  "bar_h_2": { coords: [[0,0], [0,1]], color: '#4FC3F7' },
+  "bar_v_2": { coords: [[0,0], [1,0]], color: '#4FC3F7' },
+  "bar_h_3": { coords: [[0,0], [0,1], [0,2]], color: '#64B5F6' },
+  "bar_v_3": { coords: [[0,0], [1,0], [2,0]], color: '#64B5F6' },
+  "L_small": { coords: [[0,0], [1,0], [1,1]], color: '#FF5252' }
+};
+const SHAPE_NAMES = Object.keys(SHAPES);
+let board, currentBlocks = [], selectedBlock = null, score = 0, isGameOver = false;
+
+// --- 4. 進行に必要な残りの部品 (コピペOK) ---
+// (※この部分は、L2-L4で作成する関数に依存します)
+function placeBlock(board, shapeCoords, r, c) {
+  for (const [dr, dc] of shapeCoords) { board[r + dr][c + dc] = FILLED; }
+}
+function clearLines(board) {
+  let cleared = 0;
+  for (let r = 0; r < 8; r++) {
+    if (board[r].every(c => c === FILLED)) { cleared++; board[r].fill(EMPTY); }
+  }
+  for (let c = 0; c < 8; c++) {
+    if (board.every(row => row[c] === FILLED)) {
+      cleared++;
+      for (let r = 0; r < 8; r++) { board[r][c] = EMPTY; }
+    }
+  }
+  return cleared;
+}
+function checkGameOver(board, currentBlocks) {
+  for (const blockName of currentBlocks) {
+    if (blockName === null) continue;
+    const shapeCoords = SHAPES[blockName].coords;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        // L4で作成したcanPlace関数を呼び出す
+        if (typeof canPlace !== 'undefined' && canPlace(board, shapeCoords, r, c)) return false;
+      }
+    }
+  }
+  return true;
+}
+
+function generateNextBlocks() {
+  currentBlocks = Array(3).fill(null).map(() => SHAPE_NAMES[Math.floor(Math.random() * SHAPE_NAMES.length)]);
+}
+function renderNextBlocks() {
+  nextBlocksEl.innerHTML = '';
+  currentBlocks.forEach((blockName, idx) => {
+    const el = document.createElement('div'); el.className = 'next-block'; el.dataset.idx = idx;
+    if (blockName === null) { el.classList.add('disabled'); }
+    else {
+      const s = SHAPES[blockName];
+      for (let r = 0; r < 4; r++) { for (let c = 0; c < 4; c++) {
+        const cell = document.createElement('div'); cell.className = 'block-cell';
+        if (s.coords.some(p => p[0] === r && p[1] === c)) {
+          cell.classList.add('filled'); cell.style.background = s.color;
+        }
+        el.appendChild(cell);
+      }}
+      el.addEventListener('click', () => {
+        if (isGameOver || blockName === null) return;
+        document.querySelectorAll('#next-blocks-container .next-block').forEach(e => e.classList.remove('selected'));
+        el.classList.add('selected');
+        selectedBlock = { idx, name: blockName, data: s };
+        statusEl.textContent = '[' + blockName + '] を配置';
+      });
+    }
+    nextBlocksEl.appendChild(el);
+  });
+}
+function handleGridHover(e) {
+  if (!selectedBlock || isGameOver) return;
+  const cell = e.target.closest('.cell-8x8');
+  document.querySelectorAll('#game-board-8x8 .preview').forEach(el => el.classList.remove('preview'));
+  if (!cell) return;
+  const r = parseInt(cell.dataset.r), c = parseInt(cell.dataset.c), coords = selectedBlock.data.coords;
+  // L4で作成したcanPlace関数を呼び出す
+  if (typeof canPlace !== 'undefined' && canPlace(board, coords, r, c)) {
+    coords.forEach(([dr, dc]) => {
+      const nr = r + dr, nc = c + dc;
+      if (nr < 8 && nc < 8) { boardEl.children[nr * 8 + nc].classList.add('preview'); }
+    });
+  }
+}
+function handleGridClick(e) {
+  if (!selectedBlock || isGameOver) return;
+  const cell = e.target.closest('.cell-8x8'); if (!cell) return;
+  const r = parseInt(cell.dataset.r), c = parseInt(cell.dataset.c), coords = selectedBlock.data.coords;
+  // L4で作成したcanPlace関数を呼び出す
+  if (typeof canPlace !== 'undefined' && canPlace(board, coords, r, c)) {
+    placeBlock(board, coords, r, c); score += coords.length;
+    const cleared = clearLines(board); score += cleared * 10;
+    // L3で作成したrenderBoard関数を呼び出す
+    if (typeof renderBoard !== 'undefined') renderBoard(board);
+    currentBlocks[selectedBlock.idx] = null; selectedBlock = null;
+    renderNextBlocks();
+    scoreEl.textContent = 'スコア: ' + score;
+    statusEl.textContent = 'ブロックを選択';
+    if (currentBlocks.every(b => b === null)) {
+      generateNextBlocks(); renderNextBlocks();
+    }
+    if (checkGameOver(board, currentBlocks)) {
+      isGameOver = true; statusEl.textContent = 'ゲームオーバー！';
+    }
+  }
+}
+
+// ゲームの初期化・実行関数 (L2/L3で作成した関数に依存)
+function initGame() {
+  // L2で作成したcreateBoard関数が存在するかチェック
+  if (typeof createBoard !== 'function') {
+    statusEl.textContent = 'エラー: createBoard関数が見つかりません (L2)';
+    statusEl.className = 'fail';
+    return;
+  }
+  
+  score = 0; isGameOver = false; selectedBlock = null;
+  scoreEl.textContent = 'スコア: 0'; statusEl.textContent = 'ゲーム開始！';
+  board = createBoard();
+  
+  // 盤面HTMLの初期化 (セル生成)
+  boardEl.innerHTML = '';
+  for (let i = 0; i < 64; i++) {
+    const cellEl = document.createElement('div');
+    cellEl.className = 'cell-8x8'; cellEl.dataset.r = Math.floor(i / 8); cellEl.dataset.c = i % 8;
+    boardEl.appendChild(cellEl);
+  }
+
+  // L3で作成したrenderBoard関数を呼び出す
+  if (typeof renderBoard === 'function') {
+    renderBoard(board);
+  }
+  
+  generateNextBlocks(); renderNextBlocks();
+  
+  // イベントリスナーの登録
+  boardEl.addEventListener('mouseover', handleGridHover);
+  boardEl.addEventListener('click', handleGridClick);
+
+  if (checkGameOver(board, currentBlocks)) {
+    isGameOver = true; statusEl.textContent = 'ゲームオーバー！';
+  }
+}
+// --- 5. ゲーム実行！ ---
+initGame();
+`;
+    }
+
+    // --- 6. デモゲームの実行 (完全に独立した変数と関数を使用) ---
+    // 変数名が最終課題と重複しないように、接頭辞 "DEMO" をつける
+    const DEMO_BOARD_EL = document.getElementById('demo-game-board-8x8');
+    const DEMO_NEXT_EL = document.getElementById('demo-next-blocks-container');
+    const DEMO_STATUS_EL = document.getElementById('demo-game-status');
+    const DEMO_SCORE_EL = document.getElementById('demo-game-score');
+    const DEMO_RESET_BTN = document.getElementById('demo-game-reset');
+
+    let demoBoard, demoCurrentBlocks = [], demoSelectedBlock = null, demoScore = 0, demoIsGameOver = false;
+
+    // ゲームロジック用定数
+    const BOARD_SIZE = 8, EMPTY = 0, FILLED = 1;
+    const DEMO_SHAPES = {
+      "dot": { coords: [[0,0]], color: '#7C4DFF' },
+      "square": { coords: [[0,0], [0,1], [1,0], [1,1]], color: '#FF8F00' },
+      "bar_h_2": { coords: [[0,0], [0,1]], color: '#4FC3F7' },
+      "bar_v_2": { coords: [[0,0], [1,0]], color: '#4FC3F7' },
+      "bar_h_3": { coords: [[0,0], [0,1], [0,2]], color: '#64B5F6' },
+      "bar_v_3": { coords: [[0,0], [1,0], [2,0]], color: '#64B5F6' },
+      "L_small": { coords: [[0,0], [1,0], [1,1]], color: '#FF5252' }
+    };
+    const DEMO_SHAPE_NAMES = Object.keys(DEMO_SHAPES);
+
+    // デモ用ロジック関数
+    function demoCreateBoard() { return Array(8).fill(null).map(() => Array(8).fill(EMPTY)); }
+    function demoRenderBoard() {
+      for (let r = 0; r < 8; r++) { for (let c = 0; c < 8; c++) {
+        const cell = DEMO_BOARD_EL.children[r * 8 + c];
+        if (demoBoard[r][c] === FILLED) cell.classList.add('filled');
+        else cell.classList.remove('filled');
+      }}
+    }
+    function demoCanPlace(b, s, r, c) {
+      for (const [dr, dc] of s) {
+        const nr = r + dr, nc = c + dc;
+        if (nr < 0 || nr >= 8 || nc < 0 || nc >= 8) return false;
+        if (b[nr][nc] === FILLED) return false;
+      }
+      return true;
+    }
+    function demoPlaceBlock(b, s, r, c) { for (const [dr, dc] of s) { b[r + dr][c + dc] = FILLED; } }
+    
+    function demoClearLines() {
+      let cleared = 0;
+      let rowsToClear = [], colsToClear = [];
+      for (let r = 0; r < 8; r++) { if (demoBoard[r].every(c => c === FILLED)) { rowsToClear.push(r); } }
+      for (let c = 0; c < 8; c++) { if (demoBoard.every(row => row[c] === FILLED)) { colsToClear.push(c); } }
+      
+      if (rowsToClear.length > 0 || colsToClear.length > 0) {
+        cleared = rowsToClear.length + colsToClear.length;
+        rowsToClear.forEach(r => {
+          for(let c=0; c<8; c++) DEMO_BOARD_EL.children[r*8+c].classList.add('cleared');
+        });
+        colsToClear.forEach(c => {
+          for(let r=0; r<8; r++) DEMO_BOARD_EL.children[r*8+c].classList.add('cleared');
+        });
+        
+        setTimeout(() => {
+           rowsToClear.forEach(r => demoBoard[r].fill(EMPTY));
+           colsToClear.forEach(c => { for (let r = 0; r < 8; r++) { demoBoard[r][c] = EMPTY; } });
+           document.querySelectorAll('#demo-game-board-8x8 .cleared').forEach(el => el.classList.remove('cleared'));
+           demoRenderBoard();
+        }, 300);
+      }
+      return cleared;
+    }
+    function demoCheckGameOver() {
+      for (const name of demoCurrentBlocks) {
+        if (name === null) continue;
+        const coords = DEMO_SHAPES[name].coords;
+        for (let r = 0; r < 8; r++) { for (let c = 0; c < 8; c++) {
+          if (demoCanPlace(demoBoard, coords, r, c)) return false;
+        }}
+      }
+      return true;
+    }
+    function demoGenerateNextBlocks() { 
+      demoCurrentBlocks = Array(3).fill(null).map(() => DEMO_SHAPE_NAMES[Math.floor(Math.random() * DEMO_SHAPE_NAMES.length)]); 
+    }
+    
+    function demoRenderNextBlocks() {
+      DEMO_NEXT_EL.innerHTML = '';
+      demoCurrentBlocks.forEach((name, idx) => {
+        const el = document.createElement('div'); el.className = 'next-block'; el.dataset.idx = idx;
+        if (name === null) { el.classList.add('disabled'); }
+        else {
+          const s = DEMO_SHAPES[name];
+          for (let r = 0; r < 4; r++) { for (let c = 0; c < 4; c++) {
+            const cell = document.createElement('div'); cell.className = 'block-cell';
+            if (s.coords.some(p => p[0] === r && p[1] === c)) {
+              cell.classList.add('filled'); cell.style.background = s.color;
+            }
+            el.appendChild(cell);
+          }}
+          el.addEventListener('click', () => {
+            if (demoIsGameOver || name === null) return;
+            document.querySelectorAll('#demo-next-blocks-container .next-block').forEach(e => e.classList.remove('selected'));
+            el.classList.add('selected');
+            demoSelectedBlock = { idx, name, data: s };
+            DEMO_STATUS_EL.textContent = '[' + name + '] を配置';
+          });
+        }
+        DEMO_NEXT_EL.appendChild(el);
+      });
+    }
+
+    function demoHandleHover(e) {
+      if (!demoSelectedBlock || demoIsGameOver) return;
+      const cell = e.target.closest('.cell-8x8');
+      document.querySelectorAll('#demo-game-board-8x8 .preview').forEach(el => el.classList.remove('preview'));
+      if (!cell) return;
+      const r = parseInt(cell.dataset.r), c = parseInt(cell.dataset.c), coords = demoSelectedBlock.data.coords;
+      if (demoCanPlace(demoBoard, coords, r, c)) {
+        coords.forEach(([dr, dc]) => {
+          const nr = r + dr, nc = c + dc;
+          if (nr < 8 && nc < 8) { DEMO_BOARD_EL.children[nr * 8 + nc].classList.add('preview'); }
+        });
+      }
+    }
+    function demoHandleClick(e) {
+      if (!demoSelectedBlock || demoIsGameOver) return;
+      const cell = e.target.closest('.cell-8x8'); if (!cell) return;
+      const r = parseInt(cell.dataset.r), c = parseInt(cell.dataset.c), coords = demoSelectedBlock.data.coords;
+      if (demoCanPlace(demoBoard, coords, r, c)) {
+        demoPlaceBlock(demoBoard, coords, r, c); demoScore += coords.length;
+        const cleared = demoClearLines(); demoScore += cleared * 10;
+        demoRenderBoard();
+        demoCurrentBlocks[demoSelectedBlock.idx] = null; demoSelectedBlock = null;
+        demoRenderNextBlocks();
+        DEMO_SCORE_EL.textContent = 'スコア: ' + demoScore;
+        DEMO_STATUS_EL.textContent = 'ブロックを選択';
+        if (demoCurrentBlocks.every(b => b === null)) {
+          demoGenerateNextBlocks(); demoRenderNextBlocks();
+        }
+        if (demoCheckGameOver()) {
+          demoIsGameOver = true; DEMO_STATUS_EL.textContent = 'ゲームオーバー！';
+        }
+      }
+    }
+
+    function initDemoGame() {
+      if (!DEMO_BOARD_EL) return;
+      
+      demoScore = 0; demoIsGameOver = false; demoSelectedBlock = null;
+      DEMO_SCORE_EL.textContent = 'スコア: 0'; DEMO_STATUS_EL.textContent = 'ゲーム開始！';
+      demoBoard = demoCreateBoard();
+
+      // 盤面HTMLの初期化 (セル生成) - ページ遷移時に毎回行う
+      DEMO_BOARD_EL.innerHTML = '';
+      for (let i = 0; i < 64; i++) {
+        const cellEl = document.createElement('div');
+        cellEl.className = 'cell-8x8'; cellEl.dataset.r = Math.floor(i / 8); cellEl.dataset.c = i % 8;
+        DEMO_BOARD_EL.appendChild(cellEl);
+      }
+      
+      demoRenderBoard();
+      demoGenerateNextBlocks(); demoRenderNextBlocks();
+
+      // イベントリスナーの登録/再登録
+      // 古いリスナーを削除 (リセット時にも対応するため)
+      DEMO_BOARD_EL.removeEventListener('mouseover', demoHandleHover);
+      DEMO_BOARD_EL.removeEventListener('click', demoHandleClick);
+      DEMO_RESET_BTN.removeEventListener('click', initDemoGame);
+
+      // 新しいリスナーを登録
+      DEMO_BOARD_EL.addEventListener('mouseover', demoHandleHover);
+      DEMO_BOARD_EL.addEventListener('click', demoHandleClick);
+      DEMO_RESET_BTN.addEventListener('click', initDemoGame);
+
+      if (demoCheckGameOver()) {
+        demoIsGameOver = true; DEMO_STATUS_EL.textContent = 'ゲームオーバー！';
+      }
+    }
+    
+    // ページ読み込み時の処理
+    if (document.getElementById('page-demo').classList.contains('active')) {
+        initDemoGame();
+    }
+    if (document.getElementById('page-final').classList.contains('active')) {
+        loadFinalProjectState();
+        // ★注意: initGame() は run-user-game ボタンが押されたときにユーザーコード内で実行される
+    }
+
+  });
+  </script>
+</body>
+</html>
